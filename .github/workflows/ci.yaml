@@ -31,11 +31,25 @@ jobs:
 
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: "password"
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       APP_ENV: test
       APP_DEBUG: 0
       APP_SECRET: ci
-      DATABASE_URL: "sqlite:///%kernel.project_dir%/var/ci.db"
+      DATABASE_URL: "postgresql://app:password@127.0.0.1:5432/app?serverVersion=16&charset=utf8"
 
     steps:
       - name: Checkout
@@ -43,6 +57,9 @@ jobs:
 
       - name: Setup Symfony CI
         uses: ./.github/actions/setup-symfony
+
+      - name: Prepare test database schema
+        run: php bin/console doctrine:schema:create --env=test --no-interaction
 
       - name: Run PHPUnit
         run: php bin/phpunit
